@@ -21,12 +21,13 @@ interface ParticipantGroupRepository : JpaRepository<ParticipantGroup, Int> {
     )
     fun findAllByStudyDeploymentIds(studyDeploymentIds: Collection<String>): List<ParticipantGroup>
 
+    // Containment rather than unpacking the participations array, so the GIN index from V16 can serve it.
     @Query(
         nativeQuery = true,
         value =
-            "SELECT p.* FROM participant_groups p " +
-                "CROSS JOIN LATERAL jsonb_array_elements(p.snapshot -> 'participations') AS a " +
-                "WHERE a ->> 'accountId' = ?1",
+            "SELECT * FROM participant_groups " +
+                "WHERE snapshot -> 'participations' @> " +
+                "jsonb_build_array(jsonb_build_object('accountId', CAST(?1 AS text)))",
     )
     fun findAllByAccountId(accountId: String): List<ParticipantGroup>
 
