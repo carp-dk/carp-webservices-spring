@@ -1,0 +1,5 @@
+# Study ids, magic links and run summaries - generated per run, and the links are live credentials.
+# The repo-wide "out" rule would hide the folder itself; k6 needs it to exist to write into it.
+!out/
+out/*
+!out/.gitkeep
