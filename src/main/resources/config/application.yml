@@ -125,6 +125,10 @@ keycloak:
     connect-timeout: 2s
     response-timeout: 30s
     bulk-response-timeout: 2d
+    # Accounts requested per bulk-users call by the anonymous-participants export. Keycloak aborts a
+    # request's transaction after its default timeout (~5 minutes), which fails a longer stream as it
+    # closes, so each chunk must finish well within that (about 40 s per 5000 on a laptop).
+    bulk-chunk-size: 5000
   # Timeouts for the JWKS fetch used to validate JWTs. Spring Security 7 defaults these to
   # 500 ms, which caused sporadic RemoteKeySourceException "Read timed out" 500s on the first
   # request after startup and on each JWKS cache refresh while Keycloak was slow.

@@ -14,6 +14,7 @@ import dk.cachet.carp.webservices.export.service.ResourceExporterService
 import dk.cachet.carp.webservices.file.util.FileUtil
 import dk.cachet.carp.webservices.study.domain.AnonymousParticipantRequest
 import dk.cachet.carp.webservices.study.service.AnonymousService
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.nio.ByteBuffer
 import java.nio.file.Path
@@ -42,6 +43,8 @@ class ExportCommandFactory(
     private val anonymousService: AnonymousService,
     private val resourceExporter: ResourceExporterService,
     private val fileUtil: FileUtil,
+    @param:Value("\${keycloak.admin.bulk-chunk-size:${ExportAnonymousParticipants.DEFAULT_BULK_CHUNK_SIZE}}")
+    private val bulkChunkSize: Int = ExportAnonymousParticipants.DEFAULT_BULK_CHUNK_SIZE,
 ) {
     companion object {
         const val INT_BUFFER_SIZE = 4
@@ -119,6 +122,7 @@ class ExportCommandFactory(
             accountService,
             resourceExporter,
             fileUtil,
+            bulkChunkSize,
         )
     }
 
