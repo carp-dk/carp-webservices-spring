@@ -12,12 +12,16 @@ import dk.cachet.carp.webservices.export.command.ExportCommand
 import dk.cachet.carp.webservices.export.domain.Export
 import dk.cachet.carp.webservices.export.service.ResourceExporterService
 import dk.cachet.carp.webservices.file.util.FileUtil
+import dk.cachet.carp.webservices.security.authentication.oauth2.issuers.keycloak.domain.MagicLinkResponse
 import dk.cachet.carp.webservices.security.config.SecurityCoroutineContext
 import dk.cachet.carp.webservices.study.domain.AnonymousParticipant
 import dk.cachet.carp.webservices.study.domain.AnonymousParticipantRequest
 import dk.cachet.carp.webservices.study.repository.AnonymousAccountCleanupStore
 import dk.cachet.carp.webservices.study.service.AnonymousService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
@@ -47,11 +51,17 @@ class ExportAnonymousParticipants(
     private val accountService: AccountService,
     private val resourceExporter: ResourceExporterService,
     private val fileUtil: FileUtil,
+    private val bulkChunkSize: Int = DEFAULT_BULK_CHUNK_SIZE,
 ) : ExportCommand(entry) {
     private val studyId = UUID(entry.studyId)
 
+    init {
+        require(bulkChunkSize > 0) { "bulkChunkSize must be positive, was $bulkChunkSize" }
+    }
+
     companion object {
         const val MAX_AMOUNT = 5000000
+        const val DEFAULT_BULK_CHUNK_SIZE = 5000
         const val CSV_HEADER = "username,study_deployment_id,access_link,expiry_date"
         val LOGGER: Logger? = LogManager.getLogger()
     }
@@ -164,14 +174,7 @@ class ExportAnonymousParticipants(
                 users.clear()
             }
 
-            accountService.generateAnonymousAccountBulk(
-                payload.expirationSeconds,
-                payload.clientId,
-                payload.redirectUri,
-                payload.subdomain,
-                payload.amountOfAccounts,
-                studyId.stringRepresentation,
-            ).collect { response ->
+            bulkAccountsInChunks().collect { response ->
                 if (++received % 1000L == 0L) {
                     LOGGER?.info("Received $received/${payload.amountOfAccounts} anonymous accounts")
                 }
@@ -220,6 +223,33 @@ class ExportAnonymousParticipants(
             anonymousService.recordCleanupSchedule(studyId, deleteAfter.toJavaInstant(), received)
         }
     }
+
+    /**
+     * The requested accounts, fetched from Keycloak in requests of at most [bulkChunkSize].
+     *
+     * Keycloak's bulk endpoint holds its request transaction open for the whole streamed response and
+     * aborts it after Keycloak's default transaction timeout (~5 minutes): a longer stream fails as it
+     * closes, even after every account has been delivered, and the export would end as ERROR with no
+     * CSV. Chunking keeps every request well inside that limit.
+     */
+    private fun bulkAccountsInChunks(): Flow<MagicLinkResponse> =
+        flow {
+            var remaining = payload.amountOfAccounts
+            while (remaining > 0) {
+                val chunk = minOf(bulkChunkSize, remaining)
+                emitAll(
+                    accountService.generateAnonymousAccountBulk(
+                        payload.expirationSeconds,
+                        payload.clientId,
+                        payload.redirectUri,
+                        payload.subdomain,
+                        chunk,
+                        studyId.stringRepresentation,
+                    ),
+                )
+                remaining -= chunk
+            }
+        }
 
     private suspend fun createAnonymousParticipant(
         identity: UsernameAccountIdentity,
