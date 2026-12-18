@@ -9,7 +9,7 @@ endpoint that reads the system announcement. The existing `/api/internal/statist
 
 ```json
 {
-  "version": "2.7.0",
+  "version": "3.0.0",
   "environment": "production",
   "hostname": "3f2c1a9b7d4e",
   "startedAt": "2026-11-01T08:00:00Z",

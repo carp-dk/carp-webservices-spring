@@ -29,7 +29,7 @@ class ServerInfoServiceImplTest {
 
     private val sut =
         ServerInfoServiceImpl(
-            version = "2.7.0",
+            version = "3.0.0",
             environmentUtil = environmentUtil,
             healthEndpoint = healthEndpoint,
             issuerFacade = issuerFacade,
@@ -59,7 +59,7 @@ class ServerInfoServiceImplTest {
 
             val info = sut.getServerInfo()
 
-            assertEquals("2.7.0", info.version)
+            assertEquals("3.0.0", info.version)
             assertEquals("production", info.environment)
             assertEquals(startedAt, info.startedAt)
             assertEquals(7200, info.uptimeSeconds)
